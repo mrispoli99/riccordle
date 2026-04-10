@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Riccordle</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --cream: #f5f0e8;
+    --dark: #1a1208;
+    --gold: #c9a84c;
+    --red: #c0392b;
+    --green: #27ae60;
+    --mid: #6b5c3e;
+    --light-mid: #d4c8b0;
+  }
+
+  body {
+    background: var(--cream);
+    color: var(--dark);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, rgba(201,168,76,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 80% at 85% 90%, rgba(201,168,76,0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .wrapper {
+    width: 100%;
+    max-width: 560px;
+    position: relative;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 36px;
+  }
+
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.4rem, 6vw, 3.4rem);
+    font-weight: 700;
+    letter-spacing: -1px;
+    line-height: 1;
+    color: var(--dark);
+  }
+
+  .logo em {
+    font-style: italic;
+    font-weight: 400;
+    color: var(--gold);
+  }
+
+  .tagline {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--mid);
+    margin-top: 8px;
+  }
+
+  /* LIVES */
+  .lives {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 28px;
+  }
+
+  .life {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 2px solid var(--dark);
+    background: var(--dark);
+    transition: background 0.3s, transform 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .life::after {
+    content: '♪';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: var(--cream);
+    line-height: 34px;
+    text-align: center;
+  }
+
+  .life.used {
+    background: transparent;
+    border-color: var(--light-mid);
+  }
+
+  .life.used::after {
+    color: var(--light-mid);
+  }
+
+  /* WAVEFORM / PLAYER */
+  .player-card {
+    background: var(--dark);
+    border-radius: 16px;
+    padding: 28px 28px 22px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .player-card::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    background: rgba(201,168,76,0.07);
+    pointer-events: none;
+  }
+
+  .round-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 16px;
+  }
+
+  /* Waveform bars */
+  .waveform {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 60px;
+    margin-bottom: 20px;
+  }
+
+  .bar {
+    flex: 1;
+    border-radius: 2px;
+    transition: height 0.15s ease, background 0.3s;
+    min-width: 3px;
+  }
+
+  .bar.played {
+    background: var(--gold);
+  }
+
+  .bar.unplayed {
+    background: rgba(255,255,255,0.15);
+  }
+
+  /* Progress / time info */
+  .time-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
+  .time-display {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    color: rgba(255,255,255,0.5);
+  }
+
+  .reveal-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+  }
+
+  /* Play button */
+  .play-btn {
+    width: 100%;
+    background: var(--gold);
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    color: var(--dark);
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .play-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+  .play-btn:active { transform: translateY(0); }
+  .play-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .play-icon { font-size: 1.1rem; }
+
+  /* GUESSES */
+  .guesses-section { margin-bottom: 20px; }
+
+  .guess-slots {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .guess-slot {
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.82rem;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    transition: all 0.3s;
+  }
+
+  .guess-slot.empty {
+    border: 2px dashed var(--light-mid);
+    color: var(--light-mid);
+  }
+
+  .guess-slot.empty.active {
+    border-color: var(--gold);
+    background: rgba(201,168,76,0.05);
+  }
+
+  .guess-slot.wrong {
+    border: 2px solid var(--red);
+    background: rgba(192,57,43,0.07);
+    color: var(--red);
+  }
+
+  .guess-slot.skipped {
+    border: 2px solid var(--mid);
+    background: rgba(107,92,62,0.07);
+    color: var(--mid);
+    font-style: italic;
+  }
+
+  .guess-slot.correct {
+    border: 2px solid var(--green);
+    background: rgba(39,174,96,0.1);
+    color: var(--green);
+    font-weight: 500;
+  }
+
+  .guess-slot .icon {
+    margin-right: 10px;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+
+  /* INPUT ROW */
+  .input-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .song-input {
+    flex: 1;
+    border: 2px solid var(--dark);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    background: white;
+    color: var(--dark);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .song-input:focus { border-color: var(--gold); }
+  .song-input::placeholder { color: var(--light-mid); }
+  .song-input:disabled { opacity: 0.5; }
+
+  /* Autocomplete */
+  .autocomplete-wrap { position: relative; flex: 1; }
+
+  .suggestions {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 0; right: 0;
+    background: white;
+    border: 2px solid var(--dark);
+    border-radius: 10px;
+    overflow: hidden;
+    z-index: 100;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .suggestion-item {
+    padding: 11px 16px;
+    cursor: pointer;
+    font-size: 0.88rem;
+    font-family: 'DM Sans', sans-serif;
+    border-bottom: 1px solid var(--cream);
+    transition: background 0.15s;
+  }
+
+  .suggestion-item:last-child { border-bottom: none; }
+  .suggestion-item:hover, .suggestion-item.highlighted { background: var(--cream); }
+
+  .guess-btn, .skip-btn {
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 2px solid var(--dark);
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .guess-btn {
+    background: var(--dark);
+    color: var(--cream);
+  }
+
+  .guess-btn:hover { opacity: 0.85; }
+  .guess-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .skip-btn {
+    background: transparent;
+    color: var(--mid);
+    border-color: var(--light-mid);
+  }
+
+  .skip-btn:hover { border-color: var(--mid); color: var(--dark); }
+  .skip-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* RESULT OVERLAY */
+  .result-overlay {
+    display: none;
+    background: var(--dark);
+    border-radius: 16px;
+    padding: 32px 28px;
+    text-align: center;
+    animation: slideUp 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  .result-overlay.show { display: block; }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-emoji { font-size: 3rem; margin-bottom: 12px; }
+
+  .result-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    color: var(--cream);
+    margin-bottom: 6px;
+  }
+
+  .result-song {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+  }
+
+  .result-album {
+    font-size: 0.8rem;
+    color: rgba(255,255,255,0.4);
+    margin-bottom: 24px;
+  }
+
+  .next-btn {
+    background: var(--gold);
+    border: none;
+    border-radius: 10px;
+    padding: 13px 32px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--dark);
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  .next-btn:hover { opacity: 0.85; }
+
+  /* Score */
+  .score-bar {
+    text-align: center;
+    margin-bottom: 20px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--mid);
+    letter-spacing: 0.1em;
+  }
+
+  .score-bar span { color: var(--dark); font-weight: 500; }
+
+  /* Playing animation */
+  @keyframes pulse {
+    0%, 100% { transform: scaleY(1); }
+    50% { transform: scaleY(1.6); }
+  }
+
+  .bar.playing {
+    background: var(--gold) !important;
+    animation: pulse 0.5s ease-in-out infinite;
+  }
+
+  /* Album art + player layout */
+  .player-top {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    margin-bottom: 4px;
+  }
+
+  #album-art {
+    width: 72px;
+    height: 72px;
+    border-radius: 8px;
+    object-fit: cover;
+    flex-shrink: 0;
+    opacity: 0;
+    filter: blur(12px);
+    transition: opacity 0.5s, filter 0.5s;
+    border: 2px solid rgba(255,255,255,0.08);
+  }
+
+  #album-art.loaded {
+    opacity: 1;
+    filter: blur(0);
+  }
+
+  .player-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+  <header>
+    <div class="logo">Ric<em>cordle</em></div>
+    <div class="tagline">Can you name that song?</div>
+  </header>
+
+  <div class="score-bar">Score: <span id="score">0</span> &nbsp;|&nbsp; Song #<span id="round-num">1</span></div>
+
+  <div class="lives" id="lives"></div>
+
+  <div class="player-card" id="player-card">
+    <div class="player-top">
+      <img id="album-art" src="" alt="Album art" style="display:none" />
+      <div class="player-main">
+        <div class="round-label" id="round-label">GUESS 1 OF 5 — LISTEN CAREFULLY</div>
+        <div class="waveform" id="waveform"></div>
+        <div class="time-info">
+          <span class="time-display" id="time-display">0.0s</span>
+          <span class="reveal-label" id="reveal-label">▶ 1 second</span>
+        </div>
+      </div>
+    </div>
+    <button class="play-btn" id="play-btn">
+      <span class="play-icon">▶</span>
+      <span id="play-btn-text">Play Clip</span>
+    </button>
+  </div>
+
+  <div class="guesses-section">
+    <div class="guess-slots" id="guess-slots"></div>
+    <div class="input-row">
+      <div class="autocomplete-wrap">
+        <input type="text" class="song-input" id="song-input" placeholder="Name that tune…" autocomplete="off" />
+        <div class="suggestions" id="suggestions" style="display:none"></div>
+      </div>
+      <button class="skip-btn" id="skip-btn">Skip</button>
+      <button class="guess-btn" id="guess-btn">Guess</button>
+    </div>
+  </div>
+
+  <div class="result-overlay" id="result-overlay">
+    <div class="result-emoji" id="result-emoji">🎉</div>
+    <div class="result-title" id="result-title">You got it!</div>
+    <div class="result-song" id="result-song"></div>
+    <div class="result-album" id="result-album"></div>
+    <button class="next-btn" id="next-btn">Next Song →</button>
+  </div>
+</div>
+
+<script>
+// ─── SONG DATA — Riccordle Custom List ───────────────────────────────────────
+const SONGS = [
+  { title: "Blue Moon", artist: "The Marcels", itunesQuery: "Blue Moon The Marcels" },
+  { title: "Lucille", artist: "Little Richard", itunesQuery: "Lucille Little Richard" },
+  { title: "Last Night", artist: "The Mar-Keys", itunesQuery: "Last Night The Mar-Keys" },
+  { title: "Let\'s Twist Again", artist: "Chubby Checker", itunesQuery: "Lets Twist Again Chubby Checker" },
+  { title: "Everyday", artist: "Buddy Holly", itunesQuery: "Everyday Buddy Holly" },
+  { title: "Beyond the Sea", artist: "Bobby Darin", itunesQuery: "Beyond the Sea Bobby Darin" },
+  { title: "Do You Wanna Dance", artist: "Bobby Freeman", itunesQuery: "Do You Wanna Dance Bobby Freeman" },
+  { title: "Bristol Stomp", artist: "The Dovells", itunesQuery: "Bristol Stomp The Dovells" },
+  { title: "Little Chickie Wah Wah", artist: "Huey Piano Smith", itunesQuery: "Little Chickie Wah Wah Huey Piano Smith" },
+  { title: "(We\'re Gonna) Rock Around The Clock", artist: "Bill Haley & His Comets", itunesQuery: "(Were Gonna) Rock Around The Clock Bill Haley & His Comets" },
+  { title: "Low Rider", artist: "War", itunesQuery: "Low Rider War" },
+  { title: "Mother-In-Law", artist: "Ernie K-Doe", itunesQuery: "Mother-In-Law Ernie K-Doe" },
+  { title: "Hang up My Rock and Roll Shoes", artist: "Chuck Willis", itunesQuery: "Hang up My Rock and Roll Shoes Chuck Willis" },
+  { title: "Johnny B. Goode", artist: "Chuck Berry", itunesQuery: "Johnny B. Goode Chuck Berry" },
+  { title: "Speedo", artist: "The Cadillacs", itunesQuery: "Speedo The Cadillacs" },
+  { title: "At The Hop", artist: "Danny & The Juniors", itunesQuery: "At The Hop Danny & The Juniors" },
+  { title: "Chantilly Lace", artist: "The Big Bopper", itunesQuery: "Chantilly Lace The Big Bopper" },
+  { title: "Stagger Lee", artist: "Lloyd Price", itunesQuery: "Stagger Lee Lloyd Price" },
+  { title: "Lollipop", artist: "The Chordettes", itunesQuery: "Lollipop The Chordettes" },
+  { title: "Willie And The Hand Jive", artist: "Johnny Otis", itunesQuery: "Willie And The Hand Jive Johnny Otis" },
+  { title: "La Bamba", artist: "Ritchie Valens", itunesQuery: "La Bamba Ritchie Valens" },
+  { title: "Jump in the Line", artist: "Harry Belafonte", itunesQuery: "Jump in the Line Harry Belafonte" },
+  { title: "Sea Cruise", artist: "Frankie Ford", itunesQuery: "Sea Cruise Frankie Ford" },
+  { title: "Don\'t You Just Know It", artist: "Huey Piano Smith", itunesQuery: "Dont You Just Know It Huey Piano Smith" },
+  { title: "In the Summertime", artist: "Mungo Jerry", itunesQuery: "In the Summertime Mungo Jerry" },
+  { title: "Yakety Yak", artist: "The Coasters", itunesQuery: "Yakety Yak The Coasters" },
+  { title: "Get a Job", artist: "The Silhouettes", itunesQuery: "Get a Job The Silhouettes" },
+  { title: "The Book of Love", artist: "Monotones", itunesQuery: "The Book of Love Monotones" },
+  { title: "Love Potion No. 9", artist: "The Clovers", itunesQuery: "Love Potion No. 9 The Clovers" },
+  { title: "Mr. Sandman", artist: "The Chordettes", itunesQuery: "Mr. Sandman The Chordettes" },
+  { title: "Short Fat Fannie", artist: "Larry Williams", itunesQuery: "Short Fat Fannie Larry Williams" },
+  { title: "Good Golly, Miss Molly", artist: "Little Richard", itunesQuery: "Good Golly, Miss Molly Little Richard" },
+  { title: "Money (That\'s What I Want)", artist: "Barrett Strong", itunesQuery: "Money (Thats What I Want) Barrett Strong" },
+  { title: "The Girl Can\'t Help It", artist: "Little Richard", itunesQuery: "The Girl Cant Help It Little Richard" },
+  { title: "My Prayer", artist: "The Platters", itunesQuery: "My Prayer The Platters" },
+  { title: "I\'ve Got a Woman", artist: "Ray Charles", itunesQuery: "Ive Got a Woman Ray Charles" },
+  { title: "(I Don\'t Know Why) But I Do", artist: "Clarence Frogman Henry", itunesQuery: "(I Dont Know Why) But I Do Clarence Frogman Henry" },
+  { title: "Poison Ivy", artist: "The Coasters", itunesQuery: "Poison Ivy The Coasters" },
+  { title: "Unforgettable", artist: "Nat King Cole", itunesQuery: "Unforgettable Nat King Cole" },
+  { title: "Let The Good Times Roll", artist: "Shirley & Lee", itunesQuery: "Let The Good Times Roll Shirley & Lee" },
+  { title: "What\'d I Say", artist: "Ray Charles", itunesQuery: "Whatd I Say Ray Charles" },
+  { title: "Mother in Law", artist: "Ernie K Doe", itunesQuery: "Mother in Law Ernie K Doe" },
+  { title: "Smoke Gets In Your Eyes", artist: "The Platters", itunesQuery: "Smoke Gets In Your Eyes The Platters" },
+  { title: "The Fat Man", artist: "Fats Domino", itunesQuery: "The Fat Man Fats Domino" },
+  { title: "Long Tall Sally", artist: "Little Richard", itunesQuery: "Long Tall Sally Little Richard" },
+  { title: "Rockin Pneumonia and the Boogie Woogie Flu", artist: "Huey Piano Smith", itunesQuery: "Rockin Pneumonia and the Boogie Woogie Flu Huey Piano Smith" },
+  { title: "Earth Angel", artist: "The Penguins", itunesQuery: "Earth Angel The Penguins" },
+  { title: "Mess Around", artist: "Ray Charles", itunesQuery: "Mess Around Ray Charles" },
+  { title: "Rip It Up", artist: "Little Richard", itunesQuery: "Rip It Up Little Richard" },
+  { title: "Ain\'t That A Shame", artist: "Fats Domino", itunesQuery: "Aint That A Shame Fats Domino" },
+  { title: "Why Do Fools Fall In Love", artist: "Frankie Lymon & The Teenagers", itunesQuery: "Why Do Fools Fall In Love Frankie Lymon & The Teenagers" },
+  { title: "Only You", artist: "The Platters", itunesQuery: "Only You The Platters" },
+  { title: "Cross over the Bridge", artist: "The Chords", itunesQuery: "Cross over the Bridge The Chords" },
+  { title: "5-10-15 Hours", artist: "Ruth Brown", itunesQuery: "5-10-15 Hours Ruth Brown" },
+  { title: "Down in Mexico", artist: "The Coasters", itunesQuery: "Down in Mexico The Coasters" },
+  { title: "Ain\'t Got No Home", artist: "Clarence Frogman Henry", itunesQuery: "Aint Got No Home Clarence Frogman Henry" },
+  { title: "Personality", artist: "Lloyd Price", itunesQuery: "Personality Lloyd Price" },
+  { title: "Blueberry Hill", artist: "Fats Domino", itunesQuery: "Blueberry Hill Fats Domino" },
+  { title: "My Funny Valentine", artist: "Chet Baker", itunesQuery: "My Funny Valentine Chet Baker" },
+  { title: "Twilight Time", artist: "The Platters", itunesQuery: "Twilight Time The Platters" },
+  { title: "Tutti Frutti", artist: "Little Richard", itunesQuery: "Tutti Frutti Little Richard" },
+  { title: "Do You Love Me", artist: "The Contours", itunesQuery: "Do You Love Me The Contours" },
+  { title: "Little Bitty Pretty One", artist: "Thurston Harris", itunesQuery: "Little Bitty Pretty One Thurston Harris" },
+  { title: "Live And Let Die", artist: "Wings", itunesQuery: "Live And Let Die Wings" },
+  { title: "Get Off Of My Cloud", artist: "The Rolling Stones", itunesQuery: "Get Off Of My Cloud The Rolling Stones" },
+  { title: "Here, There And Everywhere", artist: "The Beatles", itunesQuery: "Here, There And Everywhere The Beatles" },
+  { title: "Love You To", artist: "The Beatles", itunesQuery: "Love You To The Beatles" },
+  { title: "She Came In Through The Bathroom Window", artist: "The Beatles", itunesQuery: "She Came In Through The Bathroom Window The Beatles" },
+  { title: "Malibu", artist: "Hole", itunesQuery: "Malibu Hole" },
+  { title: "Positively 4th Street", artist: "Bob Dylan", itunesQuery: "Positively 4th Street Bob Dylan" },
+  { title: "Purple Haze", artist: "Jimi Hendrix", itunesQuery: "Purple Haze Jimi Hendrix" },
+  { title: "Rain On The Scarecrow", artist: "John Mellencamp", itunesQuery: "Rain On The Scarecrow John Mellencamp" },
+  { title: "I Want You (She\'s So Heavy)", artist: "The Beatles", itunesQuery: "I Want You (Shes So Heavy) The Beatles" },
+  { title: "1979", artist: "The Smashing Pumpkins", itunesQuery: "1979 The Smashing Pumpkins" },
+  { title: "I Want To Tell You", artist: "The Beatles", itunesQuery: "I Want To Tell You The Beatles" },
+  { title: "Fish on the Sand", artist: "George Harrison", itunesQuery: "Fish on the Sand George Harrison" },
+  { title: "Wreck of the Hesperus", artist: "George Harrison", itunesQuery: "Wreck of the Hesperus George Harrison" },
+  { title: "This Song", artist: "George Harrison", itunesQuery: "This Song George Harrison" },
+  { title: "Sunglasses At Night", artist: "Corey Hart", itunesQuery: "Sunglasses At Night Corey Hart" },
+  { title: "Got My Mind Set on You", artist: "George Harrison", itunesQuery: "Got My Mind Set on You George Harrison" },
+  { title: "Slow Ride", artist: "Foghat", itunesQuery: "Slow Ride Foghat" },
+  { title: "The Stroke", artist: "Billy Squier", itunesQuery: "The Stroke Billy Squier" },
+  { title: "The End", artist: "The Beatles", itunesQuery: "The End The Beatles" },
+  { title: "(I Can\'t Get No) Satisfaction", artist: "The Rolling Stones", itunesQuery: "(I Cant Get No) Satisfaction The Rolling Stones" },
+  { title: "You Can Call Me Al", artist: "Paul Simon", itunesQuery: "You Can Call Me Al Paul Simon" },
+  { title: "Counting Blue Cars", artist: "Dishwalla", itunesQuery: "Counting Blue Cars Dishwalla" },
+  { title: "Island In The Sun", artist: "Weezer", itunesQuery: "Island In The Sun Weezer" },
+  { title: "Joy To The World", artist: "Three Dog Night", itunesQuery: "Joy To The World Three Dog Night" },
+  { title: "Maxwell\'s Silver Hammer", artist: "The Beatles", itunesQuery: "Maxwells Silver Hammer The Beatles" },
+  { title: "End Of The Line", artist: "Traveling Wilburys", itunesQuery: "End Of The Line Traveling Wilburys" },
+  { title: "When I\'m Sixty Four", artist: "The Beatles", itunesQuery: "When Im Sixty Four The Beatles" },
+  { title: "Cum on Feel the Noize", artist: "Quiet Riot", itunesQuery: "Cum on Feel the Noize Quiet Riot" },
+  { title: "You Dropped A Bomb On Me", artist: "The Gap Band", itunesQuery: "You Dropped A Bomb On Me The Gap Band" },
+  { title: "Smooth Operator", artist: "Sade", itunesQuery: "Smooth Operator Sade" },
+  { title: "Private Eyes", artist: "Daryl Hall & John Oates", itunesQuery: "Private Eyes Daryl Hall & John Oates" },
+  { title: "Let\'s Groove", artist: "Earth, Wind & Fire", itunesQuery: "Lets Groove Earth, Wind & Fire" },
+  { title: "Suspicious Minds", artist: "Elvis Presley", itunesQuery: "Suspicious Minds Elvis Presley" },
+  { title: "Your Love", artist: "The Outfield", itunesQuery: "Your Love The Outfield" },
+  { title: "Fox On The Run", artist: "Sweet", itunesQuery: "Fox On The Run Sweet" },
+  { title: "The Tide Is High", artist: "Blondie", itunesQuery: "The Tide Is High Blondie" },
+  { title: "Burning Love", artist: "Elvis Presley", itunesQuery: "Burning Love Elvis Presley" },
+  { title: "Penny Lane", artist: "The Beatles", itunesQuery: "Penny Lane The Beatles" },
+  { title: "We Can Work It Out", artist: "The Beatles", itunesQuery: "We Can Work It Out The Beatles" },
+  { title: "My Sweet Lord", artist: "George Harrison", itunesQuery: "My Sweet Lord George Harrison" },
+  { title: "Starman", artist: "David Bowie", itunesQuery: "Starman David Bowie" },
+  { title: "Mr. Tambourine Man", artist: "The Byrds", itunesQuery: "Mr. Tambourine Man The Byrds" },
+  { title: "Bang a Gong (Get It On)", artist: "T. Rex", itunesQuery: "Bang a Gong (Get It On) T. Rex" },
+  { title: "Bang the Drum All Day", artist: "Todd Rundgren", itunesQuery: "Bang the Drum All Day Todd Rundgren" },
+  { title: "Something", artist: "The Beatles", itunesQuery: "Something The Beatles" },
+  { title: "Drive My Car", artist: "The Beatles", itunesQuery: "Drive My Car The Beatles" },
+  { title: "Another Saturday Night", artist: "Sam Cooke", itunesQuery: "Another Saturday Night Sam Cooke" },
+  { title: "Revolution", artist: "The Beatles", itunesQuery: "Revolution The Beatles" },
+  { title: "You Ain\'t Seen Nothing Yet", artist: "Bachman-Turner Overdrive", itunesQuery: "You Aint Seen Nothing Yet Bachman-Turner Overdrive" },
+  { title: "Help!", artist: "The Beatles", itunesQuery: "Help! The Beatles" },
+  { title: "Since You Been Gone", artist: "Rainbow", itunesQuery: "Since You Been Gone Rainbow" },
+  { title: "With A Little Help From My Friends", artist: "The Beatles", itunesQuery: "With A Little Help From My Friends The Beatles" },
+  { title: "Octopus\'s Garden", artist: "The Beatles", itunesQuery: "Octopuss Garden The Beatles" },
+  { title: "I Was Made For Lovin\' You", artist: "KISS", itunesQuery: "I Was Made For Lovin You KISS" },
+  { title: "Go Your Own Way", artist: "Fleetwood Mac", itunesQuery: "Go Your Own Way Fleetwood Mac" },
+  { title: "Raspberry Beret", artist: "Prince", itunesQuery: "Raspberry Beret Prince" },
+  { title: "What Is Life", artist: "George Harrison", itunesQuery: "What Is Life George Harrison" },
+  { title: "Oh! Darling", artist: "The Beatles", itunesQuery: "Oh! Darling The Beatles" },
+  { title: "Handle With Care", artist: "Traveling Wilburys", itunesQuery: "Handle With Care Traveling Wilburys" },
+  { title: "You Might Think", artist: "The Cars", itunesQuery: "You Might Think The Cars" },
+  { title: "Jet Airliner", artist: "Steve Miller Band", itunesQuery: "Jet Airliner Steve Miller Band" },
+  { title: "Got To Get You Into My Life", artist: "The Beatles", itunesQuery: "Got To Get You Into My Life The Beatles" },
+  { title: "You Shook Me All Night Long", artist: "AC/DC", itunesQuery: "You Shook Me All Night Long AC/DC" },
+  { title: "Back on the Chain Gang", artist: "Pretenders", itunesQuery: "Back on the Chain Gang Pretenders" },
+  { title: "You Got It", artist: "Roy Orbison", itunesQuery: "You Got It Roy Orbison" },
+  { title: "Get Back", artist: "The Beatles", itunesQuery: "Get Back The Beatles" },
+  { title: "Money for Nothing", artist: "Dire Straits", itunesQuery: "Money for Nothing Dire Straits" },
+  { title: "Sharp Dressed Man", artist: "ZZ Top", itunesQuery: "Sharp Dressed Man ZZ Top" },
+  { title: "Shadows Of The Night", artist: "Pat Benatar", itunesQuery: "Shadows Of The Night Pat Benatar" },
+  { title: "Rasputin", artist: "Boney M.", itunesQuery: "Rasputin Boney M." },
+  { title: "Alien Blues", artist: "Vundabar", itunesQuery: "Alien Blues Vundabar" },
+  { title: "Ain\'t No Rest for the Wicked", artist: "Cage The Elephant", itunesQuery: "Aint No Rest for the Wicked Cage The Elephant" },
+  { title: "Walking On Sunshine", artist: "Katrina & The Waves", itunesQuery: "Walking On Sunshine Katrina & The Waves" },
+  { title: "Don\'t Bring Me Down", artist: "Electric Light Orchestra", itunesQuery: "Dont Bring Me Down Electric Light Orchestra" },
+  { title: "September", artist: "Earth, Wind & Fire", itunesQuery: "September Earth, Wind & Fire" },
+  { title: "Freaks", artist: "Surf Curse", itunesQuery: "Freaks Surf Curse" },
+  { title: "Sixteen Tons", artist: "The Platters", itunesQuery: "Sixteen Tons The Platters" },
+  { title: "Pocketful of Sunshine", artist: "Natasha Bedingfield", itunesQuery: "Pocketful of Sunshine Natasha Bedingfield" },
+  { title: "Little Bit of Love", artist: "Jack Johnson", itunesQuery: "Little Bit of Love Jack Johnson" },
+  { title: "Every Morning", artist: "Sugar Ray", itunesQuery: "Every Morning Sugar Ray" },
+  { title: "Come and Get Your Love", artist: "Redbone", itunesQuery: "Come and Get Your Love Redbone" },
+  { title: "Doin\' Time", artist: "Sublime", itunesQuery: "Doin Time Sublime" },
+  { title: "Badfish", artist: "Sublime", itunesQuery: "Badfish Sublime" },
+  { title: "Santeria", artist: "Sublime", itunesQuery: "Santeria Sublime" },
+  { title: "Cupid\'s Chokehold / Breakfast in America", artist: "Gym Class Heroes", itunesQuery: "Cupids Chokehold / Breakfast in America Gym Class Heroes" },
+  { title: "Stolen Dance", artist: "Milky Chance", itunesQuery: "Stolen Dance Milky Chance" },
+  { title: "I\'m Yours", artist: "Jason Mraz", itunesQuery: "Im Yours Jason Mraz" },
+  { title: "Mr. Brightside", artist: "The Killers", itunesQuery: "Mr. Brightside The Killers" },
+  { title: "Say Hey (I Love You)", artist: "Michael Franti & Spearhead", itunesQuery: "Say Hey (I Love You) Michael Franti & Spearhead" },
+  { title: "Accidentally In Love", artist: "Counting Crows", itunesQuery: "Accidentally In Love Counting Crows" },
+  { title: "Washing Dishes", artist: "Jack Johnson", itunesQuery: "Washing Dishes Jack Johnson" },
+  { title: "Snow (Hey Oh)", artist: "Red Hot Chili Peppers", itunesQuery: "Snow (Hey Oh) Red Hot Chili Peppers" },
+  { title: "Hell N Back", artist: "Bakar", itunesQuery: "Hell N Back Bakar" },
+  { title: "The Sweet Escape", artist: "Gwen Stefani", itunesQuery: "The Sweet Escape Gwen Stefani" },
+  { title: "Good Riddance (Time of Your Life)", artist: "Green Day", itunesQuery: "Good Riddance (Time of Your Life) Green Day" },
+  { title: "We\'re Going To Be Friends", artist: "Jack Johnson", itunesQuery: "Were Going To Be Friends Jack Johnson" },
+  { title: "Hey Ya!", artist: "Outkast", itunesQuery: "Hey Ya! Outkast" },
+  { title: "This Love", artist: "Maroon 5", itunesQuery: "This Love Maroon 5" },
+  { title: "Sitting, Waiting, Wishing", artist: "Jack Johnson", itunesQuery: "Sitting, Waiting, Wishing Jack Johnson" },
+  { title: "Sunsets For Somebody Else", artist: "Jack Johnson", itunesQuery: "Sunsets For Somebody Else Jack Johnson" },
+  { title: "My Girl", artist: "The Temptations", itunesQuery: "My Girl The Temptations" },
+  { title: "Stuck In The Middle With You", artist: "Stealers Wheel", itunesQuery: "Stuck In The Middle With You Stealers Wheel" },
+  { title: "Here Comes The Sun", artist: "The Beatles", itunesQuery: "Here Comes The Sun The Beatles" },
+  { title: "Under the Bridge", artist: "Red Hot Chili Peppers", itunesQuery: "Under the Bridge Red Hot Chili Peppers" },
+  { title: "Better Together", artist: "Jack Johnson", itunesQuery: "Better Together Jack Johnson" },
+  { title: "Listen to the Music", artist: "The Doobie Brothers", itunesQuery: "Listen to the Music The Doobie Brothers" },
+  { title: "Fly", artist: "Sugar Ray", itunesQuery: "Fly Sugar Ray" },
+  { title: "Sunday Morning", artist: "Maroon 5", itunesQuery: "Sunday Morning Maroon 5" },
+  { title: "Scar Tissue", artist: "Red Hot Chili Peppers", itunesQuery: "Scar Tissue Red Hot Chili Peppers" },
+  { title: "Good People", artist: "Jack Johnson", itunesQuery: "Good People Jack Johnson" },
+  { title: "Sea of Love", artist: "Israel Kamakawiwo\'ole", itunesQuery: "Sea of Love Israel Kamakawiwoole" },
+  { title: "I Want You Back", artist: "The Jackson 5", itunesQuery: "I Want You Back The Jackson 5" },
+  { title: "Can\'t Stop", artist: "Red Hot Chili Peppers", itunesQuery: "Cant Stop Red Hot Chili Peppers" },
+  { title: "Banana Pancakes", artist: "Jack Johnson", itunesQuery: "Banana Pancakes Jack Johnson" },
+  { title: "Wouldn\'t It Be Nice", artist: "The Beach Boys", itunesQuery: "Wouldnt It Be Nice The Beach Boys" },
+  { title: "Ain\'t No Sunshine", artist: "Bill Withers", itunesQuery: "Aint No Sunshine Bill Withers" },
+  { title: "Somewhere Over The Rainbow", artist: "Israel Kamakawiwo\'ole", itunesQuery: "Somewhere Over The Rainbow Israel Kamakawiwoole" },
+  { title: "Sweet Pea", artist: "Amos Lee", itunesQuery: "Sweet Pea Amos Lee" },
+  { title: "Amber", artist: "311", itunesQuery: "Amber 311" },
+  { title: "Do You Remember", artist: "Jack Johnson", itunesQuery: "Do You Remember Jack Johnson" },
+  { title: "Flowers In Your Hair", artist: "The Lumineers", itunesQuery: "Flowers In Your Hair The Lumineers" },
+  { title: "(Sittin\' On) the Dock of the Bay", artist: "Otis Redding", itunesQuery: "(Sittin On) the Dock of the Bay Otis Redding" },
+  { title: "Ain\'t No Mountain High Enough", artist: "Marvin Gaye", itunesQuery: "Aint No Mountain High Enough Marvin Gaye" },
+  { title: "Cigarette Daydreams", artist: "Cage The Elephant", itunesQuery: "Cigarette Daydreams Cage The Elephant" },
+  { title: "Middle Man", artist: "Jack Johnson", itunesQuery: "Middle Man Jack Johnson" },
+  { title: "Put Your Records On", artist: "Corinne Bailey Rae", itunesQuery: "Put Your Records On Corinne Bailey Rae" },
+  { title: "Reggae Got Soul", artist: "311", itunesQuery: "Reggae Got Soul 311" },
+  { title: "F-Stop Blues", artist: "Jack Johnson", itunesQuery: "F-Stop Blues Jack Johnson" },
+  { title: "Smile", artist: "Lily Allen", itunesQuery: "Smile Lily Allen" },
+  { title: "Wrong Way", artist: "Sublime", itunesQuery: "Wrong Way Sublime" },
+  { title: "Flake", artist: "Jack Johnson", itunesQuery: "Flake Jack Johnson" },
+  { title: "Valerie", artist: "Mark Ronson", itunesQuery: "Valerie Mark Ronson" },
+  { title: "What I Got", artist: "Sublime", itunesQuery: "What I Got Sublime" },
+  { title: "Bubble Toes", artist: "Jack Johnson", itunesQuery: "Bubble Toes Jack Johnson" },
+  { title: "Upside Down", artist: "Jack Johnson", itunesQuery: "Upside Down Jack Johnson" },
+  { title: "Fortunate Fool", artist: "Jack Johnson", itunesQuery: "Fortunate Fool Jack Johnson" },
+  { title: "Borderline", artist: "Tame Impala", itunesQuery: "Borderline Tame Impala" },
+  { title: "Mr. Blue Sky", artist: "Electric Light Orchestra", itunesQuery: "Mr. Blue Sky Electric Light Orchestra" },
+  { title: "505", artist: "Arctic Monkeys", itunesQuery: "505 Arctic Monkeys" },
+  { title: "Shake, Rattle and Roll", artist: "Big Joe Turner", itunesQuery: "Shake, Rattle and Roll Big Joe Turner" },
+  { title: "Somewhere Only We Know", artist: "Keane", itunesQuery: "Somewhere Only We Know Keane" },
+  { title: "Goodbye Stranger", artist: "Supertramp", itunesQuery: "Goodbye Stranger Supertramp" },
+  { title: "Texas Flood", artist: "Stevie Ray Vaughan", itunesQuery: "Texas Flood Stevie Ray Vaughan" },
+  { title: "Golden Slumbers", artist: "The Beatles", itunesQuery: "Golden Slumbers The Beatles" },
+  { title: "Do You Want To Know A Secret", artist: "The Beatles", itunesQuery: "Do You Want To Know A Secret The Beatles" },
+  { title: "You Never Give Me Your Money", artist: "The Beatles", itunesQuery: "You Never Give Me Your Money The Beatles" },
+  { title: "All My Loving", artist: "The Beatles", itunesQuery: "All My Loving The Beatles" },
+  { title: "Lovely Rita", artist: "The Beatles", itunesQuery: "Lovely Rita The Beatles" },
+  { title: "Hold On", artist: "John Lennon", itunesQuery: "Hold On John Lennon" },
+  { title: "Golden Brown", artist: "The Stranglers", itunesQuery: "Golden Brown The Stranglers" },
+  { title: "Inaudible Melodies", artist: "Jack Johnson", itunesQuery: "Inaudible Melodies Jack Johnson" },
+  { title: "3 Nights", artist: "Dominic Fike", itunesQuery: "3 Nights Dominic Fike" },
+  { title: "Gamma Ray", artist: "Beck", itunesQuery: "Gamma Ray Beck" },
+  { title: "Be My Baby", artist: "The Ronettes", itunesQuery: "Be My Baby The Ronettes" },
+  { title: "Make Your Own Kind Of Music", artist: "Cass Elliot", itunesQuery: "Make Your Own Kind Of Music Cass Elliot" },
+  { title: "My Way", artist: "Frank Sinatra", itunesQuery: "My Way Frank Sinatra" },
+  { title: "Somethin\' Stupid", artist: "Frank Sinatra", itunesQuery: "Somethin Stupid Frank Sinatra" },
+  { title: "That\'s Life", artist: "Frank Sinatra", itunesQuery: "Thats Life Frank Sinatra" },
+  { title: "Fly Me To The Moon", artist: "Frank Sinatra", itunesQuery: "Fly Me To The Moon Frank Sinatra" },
+  { title: "Strangers In The Night", artist: "Frank Sinatra", itunesQuery: "Strangers In The Night Frank Sinatra" },
+  { title: "The World We Knew (Over And Over)", artist: "Frank Sinatra", itunesQuery: "The World We Knew (Over And Over) Frank Sinatra" },
+  { title: "The Girl From Ipanema", artist: "Frank Sinatra", itunesQuery: "The Girl From Ipanema Frank Sinatra" },
+  { title: "My Way Of Life", artist: "Frank Sinatra", itunesQuery: "My Way Of Life Frank Sinatra" },
+  { title: "Summer Wind", artist: "Frank Sinatra", itunesQuery: "Summer Wind Frank Sinatra" },
+  { title: "Young At Heart", artist: "Frank Sinatra", itunesQuery: "Young At Heart Frank Sinatra" },
+  { title: "Spirit In The Sky", artist: "Norman Greenbaum", itunesQuery: "Spirit In The Sky Norman Greenbaum" },
+  { title: "I Saw Her Standing There", artist: "The Beatles", itunesQuery: "I Saw Her Standing There The Beatles" },
+  { title: "Anna (Go To Him)", artist: "The Beatles", itunesQuery: "Anna (Go To Him) The Beatles" },
+  { title: "Day Tripper", artist: "The Beatles", itunesQuery: "Day Tripper The Beatles" },
+  { title: "I Want To Hold Your Hand", artist: "The Beatles", itunesQuery: "I Want To Hold Your Hand The Beatles" },
+  { title: "Wah-Wah", artist: "George Harrison", itunesQuery: "Wah-Wah George Harrison" },
+  { title: "Come Together", artist: "The Beatles", itunesQuery: "Come Together The Beatles" },
+  { title: "You Make My Dreams (Come True)", artist: "Daryl Hall & John Oates", itunesQuery: "You Make My Dreams (Come True) Daryl Hall & John Oates" },
+  { title: "Twist And Shout", artist: "The Beatles", itunesQuery: "Twist And Shout The Beatles" },
+  { title: "I Me Mine", artist: "The Beatles", itunesQuery: "I Me Mine The Beatles" },
+  { title: "Savoy Truffle", artist: "The Beatles", itunesQuery: "Savoy Truffle The Beatles" },
+  { title: "Last Nite", artist: "The Strokes", itunesQuery: "Last Nite The Strokes" },
+  { title: "Ode To The Mets", artist: "The Strokes", itunesQuery: "Ode To The Mets The Strokes" },
+  { title: "Last Night", artist: "Traveling Wilburys", itunesQuery: "Last Night Traveling Wilburys" },
+  { title: "Fly By Night", artist: "Rush", itunesQuery: "Fly By Night Rush" },
+  { title: "(Love Is) The Tender Trap", artist: "Frank Sinatra", itunesQuery: "(Love Is) The Tender Trap Frank Sinatra" },
+  { title: "Theme From New York, New York", artist: "Frank Sinatra", itunesQuery: "Theme From New York, New York Frank Sinatra" },
+  { title: "Monkberry Moon Delight", artist: "Paul McCartney", itunesQuery: "Monkberry Moon Delight Paul McCartney" },
+  { title: "A Horse with No Name", artist: "America", itunesQuery: "A Horse with No Name America" },
+  { title: "I Just Called To Say I Love You", artist: "Stevie Wonder", itunesQuery: "I Just Called To Say I Love You Stevie Wonder" },
+  { title: "Take Me Out", artist: "Franz Ferdinand", itunesQuery: "Take Me Out Franz Ferdinand" },
+  { title: "Hey, Hey, What Can I Do", artist: "Led Zeppelin", itunesQuery: "Hey, Hey, What Can I Do Led Zeppelin" },
+  { title: "I Walk the Line", artist: "Johnny Cash", itunesQuery: "I Walk the Line Johnny Cash" },
+  { title: "You\'ve Made Me So Very Happy", artist: "Blood, Sweat & Tears", itunesQuery: "Youve Made Me So Very Happy Blood, Sweat & Tears" },
+  { title: "Bad Moon Rising", artist: "Creedence Clearwater Revival", itunesQuery: "Bad Moon Rising Creedence Clearwater Revival" },
+  { title: "Charlie Brown", artist: "The Coasters", itunesQuery: "Charlie Brown The Coasters" },
+  { title: "Panama", artist: "Van Halen", itunesQuery: "Panama Van Halen" },
+  { title: "Have You Ever Seen The Rain", artist: "Creedence Clearwater Revival", itunesQuery: "Have You Ever Seen The Rain Creedence Clearwater Revival" },
+  { title: "Hurricane", artist: "Bob Dylan", itunesQuery: "Hurricane Bob Dylan" },
+  { title: "Sea Of Love", artist: "Phil Phillips & The Twilights", itunesQuery: "Sea Of Love Phil Phillips & The Twilights" },
+  { title: "Smooth", artist: "Santana", itunesQuery: "Smooth Santana" },
+  { title: "Right Back Where We Started From", artist: "Maxine Nightingale", itunesQuery: "Right Back Where We Started From Maxine Nightingale" },
+  { title: "Why Can\'t We Be Friends", artist: "War", itunesQuery: "Why Cant We Be Friends War" },
+  { title: "Dancing in the Moonlight", artist: "King Harvest", itunesQuery: "Dancing in the Moonlight King Harvest" },
+  { title: "Black Hole Sun", artist: "Soundgarden", itunesQuery: "Black Hole Sun Soundgarden" },
+  { title: "Thirteen", artist: "Danzig", itunesQuery: "Thirteen Danzig" },
+  { title: "I\'m Walkin\'", artist: "Fats Domino", itunesQuery: "Im Walkin Fats Domino" },
+  { title: "No Particular Place To Go", artist: "Chuck Berry", itunesQuery: "No Particular Place To Go Chuck Berry" },
+  { title: "Sweet Little Sixteen", artist: "Chuck Berry", itunesQuery: "Sweet Little Sixteen Chuck Berry" },
+  { title: "Maybellene", artist: "Chuck Berry", itunesQuery: "Maybellene Chuck Berry" },
+  { title: "Like a Rolling Stone", artist: "Bob Dylan", itunesQuery: "Like a Rolling Stone Bob Dylan" },
+  { title: "Fever", artist: "The Cramps", itunesQuery: "Fever The Cramps" },
+  { title: "Movin\' Out (Anthony\'s Song)", artist: "Billy Joel", itunesQuery: "Movin Out (Anthonys Song) Billy Joel" },
+  { title: "Dream Lover", artist: "Bobby Darin", itunesQuery: "Dream Lover Bobby Darin" },
+  { title: "Vienna", artist: "Billy Joel", itunesQuery: "Vienna Billy Joel" },
+  { title: "Up Around The Bend", artist: "Creedence Clearwater Revival", itunesQuery: "Up Around The Bend Creedence Clearwater Revival" },
+  { title: "Love/Paranoia", artist: "Tame Impala", itunesQuery: "Love/Paranoia Tame Impala" },
+  { title: "Kickstart My Heart", artist: "Motley Crue", itunesQuery: "Kickstart My Heart Motley Crue" },
+  { title: "Down On The Corner", artist: "Creedence Clearwater Revival", itunesQuery: "Down On The Corner Creedence Clearwater Revival" },
+  { title: "It\'s Still Rock and Roll to Me", artist: "Billy Joel", itunesQuery: "Its Still Rock and Roll to Me Billy Joel" },
+  { title: "Hard To Handle", artist: "The Black Crowes", itunesQuery: "Hard To Handle The Black Crowes" },
+  { title: "Maneater", artist: "Daryl Hall & John Oates", itunesQuery: "Maneater Daryl Hall & John Oates" },
+  { title: "Take Me Home, Country Roads", artist: "John Denver", itunesQuery: "Take Me Home, Country Roads John Denver" },
+  { title: "Kashmir", artist: "Led Zeppelin", itunesQuery: "Kashmir Led Zeppelin" },
+  { title: "Whole Lotta Love", artist: "Led Zeppelin", itunesQuery: "Whole Lotta Love Led Zeppelin" },
+  { title: "D\'yer Mak\'er", artist: "Led Zeppelin", itunesQuery: "Dyer Maker Led Zeppelin" },
+  { title: "Gimme Three Steps", artist: "Lynyrd Skynyrd", itunesQuery: "Gimme Three Steps Lynyrd Skynyrd" },
+  { title: "We Gotta Get Out Of This Place", artist: "The Animals", itunesQuery: "We Gotta Get Out Of This Place The Animals" },
+  { title: "Shambala", artist: "Three Dog Night", itunesQuery: "Shambala Three Dog Night" },
+  { title: "Band On The Run", artist: "Paul McCartney", itunesQuery: "Band On The Run Paul McCartney" },
+  { title: "Misery", artist: "Maroon 5", itunesQuery: "Misery Maroon 5" },
+  { title: "Walk Like an Egyptian", artist: "The Bangles", itunesQuery: "Walk Like an Egyptian The Bangles" },
+  { title: "Bad, Bad Leroy Brown", artist: "Jim Croce", itunesQuery: "Bad, Bad Leroy Brown Jim Croce" },
+  { title: "Honky Tonk Women", artist: "The Rolling Stones", itunesQuery: "Honky Tonk Women The Rolling Stones" },
+  { title: "Brown Eyed Girl", artist: "Van Morrison", itunesQuery: "Brown Eyed Girl Van Morrison" },
+  { title: "Build Me Up Buttercup", artist: "The Foundations", itunesQuery: "Build Me Up Buttercup The Foundations" },
+  { title: "A Teenager In Love", artist: "Dion & The Belmonts", itunesQuery: "A Teenager In Love Dion & The Belmonts" },
+  { title: "Oh, Pretty Woman", artist: "Roy Orbison", itunesQuery: "Oh, Pretty Woman Roy Orbison" },
+  { title: "Hold On, I\'m Comin\'", artist: "Sam & Dave", itunesQuery: "Hold On, Im Comin Sam & Dave" },
+  { title: "Signed, Sealed, Delivered (I\'m Yours)", artist: "Stevie Wonder", itunesQuery: "Signed, Sealed, Delivered (Im Yours) Stevie Wonder" },
+  { title: "Wipe Out", artist: "The Surfaris", itunesQuery: "Wipe Out The Surfaris" },
+  { title: "Sh-Boom", artist: "The Crew Cuts", itunesQuery: "Sh-Boom The Crew Cuts" },
+  { title: "The Wanderer", artist: "Dion", itunesQuery: "The Wanderer Dion" },
+  { title: "I Wonder Why", artist: "Dion & The Belmonts", itunesQuery: "I Wonder Why Dion & The Belmonts" },
+  { title: "Little Darlin\'", artist: "The Diamonds", itunesQuery: "Little Darlin The Diamonds" },
+  { title: "Walk Like a Man", artist: "Frankie Valli & The Four Seasons", itunesQuery: "Walk Like a Man Frankie Valli & The Four Seasons" },
+  { title: "I Get Around", artist: "The Beach Boys", itunesQuery: "I Get Around The Beach Boys" },
+  { title: "The Locomotion", artist: "Little Eva", itunesQuery: "The Locomotion Little Eva" },
+  { title: "Runaround Sue", artist: "Dion", itunesQuery: "Runaround Sue Dion" },
+  { title: "Chapel Of Love", artist: "The Dixie Cups", itunesQuery: "Chapel Of Love The Dixie Cups" },
+  { title: "Sugar Sugar", artist: "The Archies", itunesQuery: "Sugar Sugar The Archies" },
+  { title: "Good Vibrations", artist: "The Beach Boys", itunesQuery: "Good Vibrations The Beach Boys" },
+  { title: "Psycho Killer", artist: "Talking Heads", itunesQuery: "Psycho Killer Talking Heads" },
+  { title: "Black Betty", artist: "Ram Jam", itunesQuery: "Black Betty Ram Jam" },
+  { title: "Changes", artist: "Charles Bradley", itunesQuery: "Changes Charles Bradley" },
+  { title: "Time in a Bottle", artist: "Jim Croce", itunesQuery: "Time in a Bottle Jim Croce" },
+  { title: "You Don\'t Mess Around with Jim", artist: "Jim Croce", itunesQuery: "You Dont Mess Around with Jim Jim Croce" },
+  { title: "Rich Girl", artist: "Daryl Hall & John Oates", itunesQuery: "Rich Girl Daryl Hall & John Oates" },
+  { title: "Centerfold", artist: "The J. Geils Band", itunesQuery: "Centerfold The J. Geils Band" },
+  { title: "Lodi", artist: "Creedence Clearwater Revival", itunesQuery: "Lodi Creedence Clearwater Revival" },
+  { title: "Werewolves of London", artist: "Warren Zevon", itunesQuery: "Werewolves of London Warren Zevon" },
+  { title: "Under My Thumb", artist: "The Rolling Stones", itunesQuery: "Under My Thumb The Rolling Stones" },
+  { title: "Can\'t Take My Eyes off You", artist: "Frankie Valli", itunesQuery: "Cant Take My Eyes off You Frankie Valli" },
+  { title: "Paranoid", artist: "Black Sabbath", itunesQuery: "Paranoid Black Sabbath" },
+  { title: "Renegade", artist: "Styx", itunesQuery: "Renegade Styx" },
+  { title: "Mr. Roboto", artist: "Styx", itunesQuery: "Mr. Roboto Styx" },
+  { title: "Come Sail Away", artist: "Styx", itunesQuery: "Come Sail Away Styx" },
+  { title: "Mirrors", artist: "Justin Timberlake", itunesQuery: "Mirrors Justin Timberlake" },
+  { title: "Jungle Love", artist: "Steve Miller Band", itunesQuery: "Jungle Love Steve Miller Band" },
+  { title: "Tuesday\'s Gone", artist: "Lynyrd Skynyrd", itunesQuery: "Tuesdays Gone Lynyrd Skynyrd" },
+  { title: "Let Down", artist: "Radiohead", itunesQuery: "Let Down Radiohead" },
+  { title: "Hot N Cold", artist: "Katy Perry", itunesQuery: "Hot N Cold Katy Perry" },
+  { title: "Martha My Dear", artist: "The Beatles", itunesQuery: "Martha My Dear The Beatles" },
+  { title: "And Your Bird Can Sing", artist: "The Beatles", itunesQuery: "And Your Bird Can Sing The Beatles" },
+  { title: "Think For Yourself", artist: "The Beatles", itunesQuery: "Think For Yourself The Beatles" },
+  { title: "Take on Me", artist: "a-ha", itunesQuery: "Take on Me a-ha" },
+  { title: "Dirty Deeds Done Dirt Cheap", artist: "AC/DC", itunesQuery: "Dirty Deeds Done Dirt Cheap AC/DC" },
+  { title: "The Night Begins to Shine", artist: "B.E.R.", itunesQuery: "The Night Begins to Shine B.E.R." },
+  { title: "Ocean Man", artist: "Ween", itunesQuery: "Ocean Man Ween" },
+  { title: "Disco", artist: "Surf Curse", itunesQuery: "Disco Surf Curse" },
+  { title: "You Spin Me Round (Like a Record)", artist: "Dead Or Alive", itunesQuery: "You Spin Me Round (Like a Record) Dead Or Alive" },
+  { title: "Down South Jukin\'", artist: "Lynyrd Skynyrd", itunesQuery: "Down South Jukin Lynyrd Skynyrd" },
+  { title: "Better Man", artist: "Pearl Jam", itunesQuery: "Better Man Pearl Jam" },
+  { title: "Without Expression", artist: "John Mellencamp", itunesQuery: "Without Expression John Mellencamp" },
+  { title: "Paradise By the Dashboard Light", artist: "Meat Loaf", itunesQuery: "Paradise By the Dashboard Light Meat Loaf" },
+  { title: "Let It Rain", artist: "Eric Clapton", itunesQuery: "Let It Rain Eric Clapton" },
+  { title: "Boys On The Radio", artist: "Hole", itunesQuery: "Boys On The Radio Hole" },
+  { title: "She\'s so Mean", artist: "Matchbox Twenty", itunesQuery: "Shes so Mean Matchbox Twenty" },
+  { title: "No Surprises", artist: "Radiohead", itunesQuery: "No Surprises Radiohead" },
+  { title: "Feel Good Inc.", artist: "Gorillaz", itunesQuery: "Feel Good Inc. Gorillaz" },
+  { title: "Fluorescent Adolescent", artist: "Arctic Monkeys", itunesQuery: "Fluorescent Adolescent Arctic Monkeys" },
+  { title: "Creep", artist: "Radiohead", itunesQuery: "Creep Radiohead" },
+  { title: "On Melancholy Hill", artist: "Gorillaz", itunesQuery: "On Melancholy Hill Gorillaz" },
+  { title: "Born to Run", artist: "Bruce Springsteen", itunesQuery: "Born to Run Bruce Springsteen" },
+  { title: "Fortunate Son", artist: "Creedence Clearwater Revival", itunesQuery: "Fortunate Son Creedence Clearwater Revival" },
+  { title: "Proud Mary", artist: "Creedence Clearwater Revival", itunesQuery: "Proud Mary Creedence Clearwater Revival" },
+  { title: "Run Through The Jungle", artist: "Creedence Clearwater Revival", itunesQuery: "Run Through The Jungle Creedence Clearwater Revival" },
+  { title: "Who\'ll Stop The Rain", artist: "Creedence Clearwater Revival", itunesQuery: "Wholl Stop The Rain Creedence Clearwater Revival" },
+  { title: "Born On The Bayou", artist: "Creedence Clearwater Revival", itunesQuery: "Born On The Bayou Creedence Clearwater Revival" },
+  { title: "Hey Tonight", artist: "Creedence Clearwater Revival", itunesQuery: "Hey Tonight Creedence Clearwater Revival" },
+  { title: "Lookin\' Out My Back Door", artist: "Creedence Clearwater Revival", itunesQuery: "Lookin Out My Back Door Creedence Clearwater Revival" },
+  { title: "Jessie\'s Girl", artist: "Rick Springfield", itunesQuery: "Jessies Girl Rick Springfield" },
+  { title: "Heaven Knows I\'m Miserable Now", artist: "The Smiths", itunesQuery: "Heaven Knows Im Miserable Now The Smiths" },
+  { title: "This Charming Man", artist: "The Smiths", itunesQuery: "This Charming Man The Smiths" },
+  { title: "15 Step", artist: "Radiohead", itunesQuery: "15 Step Radiohead" },
+  { title: "Bodysnatchers", artist: "Radiohead", itunesQuery: "Bodysnatchers Radiohead" },
+  { title: "Weird Fishes / Arpeggi", artist: "Radiohead", itunesQuery: "Weird Fishes / Arpeggi Radiohead" },
+  { title: "Gimme Some Money", artist: "Spinal Tap", itunesQuery: "Gimme Some Money Spinal Tap" },
+  { title: "Crocodile Rock", artist: "Elton John", itunesQuery: "Crocodile Rock Elton John" },
+  { title: "Dancing Queen", artist: "ABBA", itunesQuery: "Dancing Queen ABBA" },
+  { title: "Let\'s Spend The Night Together", artist: "The Rolling Stones", itunesQuery: "Lets Spend The Night Together The Rolling Stones" },
+  { title: "My Life", artist: "Billy Joel", itunesQuery: "My Life Billy Joel" },
+  { title: "Night Moves", artist: "Bob Seger", itunesQuery: "Night Moves Bob Seger" },
+  { title: "Just A Girl", artist: "No Doubt", itunesQuery: "Just A Girl No Doubt" },
+  { title: "Waterloo", artist: "ABBA", itunesQuery: "Waterloo ABBA" },
+  { title: "Already Gone", artist: "Eagles", itunesQuery: "Already Gone Eagles" },
+  { title: "Story of My Life", artist: "Social Distortion", itunesQuery: "Story of My Life Social Distortion" },
+  { title: "Mr. Jones", artist: "Counting Crows", itunesQuery: "Mr. Jones Counting Crows" },
+  { title: "Shake It Up", artist: "The Cars", itunesQuery: "Shake It Up The Cars" },
+  { title: "What I Like About You", artist: "The Romantics", itunesQuery: "What I Like About You The Romantics" },
+  { title: "Mad Season", artist: "Matchbox Twenty", itunesQuery: "Mad Season Matchbox Twenty" },
+  { title: "Fool in the Rain", artist: "Led Zeppelin", itunesQuery: "Fool in the Rain Led Zeppelin" },
+  { title: "Oh Lord", artist: "Foxy Shazam", itunesQuery: "Oh Lord Foxy Shazam" },
+  { title: "Runaway", artist: "Del Shannon", itunesQuery: "Runaway Del Shannon" },
+  { title: "American Girl", artist: "Tom Petty and the Heartbreakers", itunesQuery: "American Girl Tom Petty and the Heartbreakers" },
+  { title: "Signs", artist: "Five Man Electrical Band", itunesQuery: "Signs Five Man Electrical Band" },
+  { title: "Come To My Window", artist: "Melissa Etheridge", itunesQuery: "Come To My Window Melissa Etheridge" },
+  { title: "I Will Survive", artist: "Gloria Gaynor", itunesQuery: "I Will Survive Gloria Gaynor" },
+  { title: "The Less I Know The Better", artist: "Tame Impala", itunesQuery: "The Less I Know The Better Tame Impala" },
+  { title: "Let It Happen", artist: "Tame Impala", itunesQuery: "Let It Happen Tame Impala" },
+  { title: "Since You\'re Gone", artist: "The Cars", itunesQuery: "Since Youre Gone The Cars" },
+  { title: "Tainted Love", artist: "Soft Cell", itunesQuery: "Tainted Love Soft Cell" },
+  { title: "Beware of Darkness", artist: "George Harrison", itunesQuery: "Beware of Darkness George Harrison" },
+  { title: "Photograph", artist: "Def Leppard", itunesQuery: "Photograph Def Leppard" },
+  { title: "Karma Police", artist: "Radiohead", itunesQuery: "Karma Police Radiohead" },
+  { title: "Mamma Mia", artist: "ABBA", itunesQuery: "Mamma Mia ABBA" },
+  { title: "MMMBop", artist: "Hanson", itunesQuery: "MMMBop Hanson" },
+  { title: "Don\'t Let Me Down", artist: "The Beatles", itunesQuery: "Dont Let Me Down The Beatles" },
+  { title: "Come On Eileen", artist: "Dexys Midnight Runners", itunesQuery: "Come On Eileen Dexys Midnight Runners" },
+  { title: "Babydoll", artist: "Dominic Fike", itunesQuery: "Babydoll Dominic Fike" },
+  { title: "I Thought I Saw Your Face Today", artist: "She & Him", itunesQuery: "I Thought I Saw Your Face Today She & Him" },
+  { title: "Well I Wonder", artist: "The Smiths", itunesQuery: "Well I Wonder The Smiths" },
+  { title: "The Tears Of A Clown", artist: "Smokey Robinson & The Miracles", itunesQuery: "The Tears Of A Clown Smokey Robinson & The Miracles" },
+  { title: "Back In The U.S.S.R.", artist: "The Beatles", itunesQuery: "Back In The U.S.S.R. The Beatles" },
+  { title: "Chicago", artist: "Michael Jackson", itunesQuery: "Chicago Michael Jackson" },
+  { title: "My Old Ways", artist: "Tame Impala", itunesQuery: "My Old Ways Tame Impala" },
+  { title: "New Person, Same Old Mistakes", artist: "Tame Impala", itunesQuery: "New Person, Same Old Mistakes Tame Impala" },
+  { title: "Dracula", artist: "Tame Impala", itunesQuery: "Dracula Tame Impala" },
+  { title: "Loser", artist: "Tame Impala", itunesQuery: "Loser Tame Impala" },
+  { title: "Elephant", artist: "Tame Impala", itunesQuery: "Elephant Tame Impala" },
+  { title: "(Just Like) Starting Over", artist: "John Lennon", itunesQuery: "(Just Like) Starting Over John Lennon" },
+  { title: "Eventually", artist: "Tame Impala", itunesQuery: "Eventually Tame Impala" },
+  { title: "Hard To Explain", artist: "The Strokes", itunesQuery: "Hard To Explain The Strokes" },
+  { title: "The Modern Age", artist: "The Strokes", itunesQuery: "The Modern Age The Strokes" },
+  { title: "Exit Music (For A Film)", artist: "Radiohead", itunesQuery: "Exit Music (For A Film) Radiohead" },
+  { title: "Lovefool", artist: "The Cardigans", itunesQuery: "Lovefool The Cardigans" },
+  { title: "Feels Like We Only Go Backwards", artist: "Tame Impala", itunesQuery: "Feels Like We Only Go Backwards Tame Impala" },
+  { title: "Back to the Old House", artist: "The Smiths", itunesQuery: "Back to the Old House The Smiths" },
+  { title: "Supersonic Rocket Ship", artist: "The Kinks", itunesQuery: "Supersonic Rocket Ship The Kinks" },
+  { title: "Old Time Rock & Roll", artist: "Bob Seger", itunesQuery: "Old Time Rock & Roll Bob Seger" },
+  { title: "I Can\'t Decide", artist: "Scissor Sisters", itunesQuery: "I Cant Decide Scissor Sisters" },
+  { title: "Take Me Home Tonight", artist: "Eddie Money", itunesQuery: "Take Me Home Tonight Eddie Money" },
+  { title: "There Is a Light That Never Goes Out", artist: "The Smiths", itunesQuery: "There Is a Light That Never Goes Out The Smiths" },
+  { title: "Happy Together", artist: "The Turtles", itunesQuery: "Happy Together The Turtles" },
+  { title: "Santa Monica", artist: "Everclear", itunesQuery: "Santa Monica Everclear" },
+  { title: "The Joker", artist: "Steve Miller Band", itunesQuery: "The Joker Steve Miller Band" },
+  { title: "Everybody Talks", artist: "Neon Trees", itunesQuery: "Everybody Talks Neon Trees" },
+  { title: "Do You Believe in Magic?", artist: "The Lovin\' Spoonful", itunesQuery: "Do You Believe in Magic? The Lovin Spoonful" },
+  { title: "I Got You", artist: "Jack Johnson", itunesQuery: "I Got You Jack Johnson" },
+  { title: "One Step Ahead", artist: "Jack Johnson", itunesQuery: "One Step Ahead Jack Johnson" },
+  { title: "If I Had Eyes", artist: "Jack Johnson", itunesQuery: "If I Had Eyes Jack Johnson" },
+  { title: "Never Fade", artist: "Jack Johnson", itunesQuery: "Never Fade Jack Johnson" },
+  { title: "Times Like These", artist: "Jack Johnson", itunesQuery: "Times Like These Jack Johnson" },
+  { title: "Hope", artist: "Jack Johnson", itunesQuery: "Hope Jack Johnson" },
+  { title: "Traffic In The Sky", artist: "Jack Johnson", itunesQuery: "Traffic In The Sky Jack Johnson" },
+  { title: "Never Know", artist: "Jack Johnson", itunesQuery: "Never Know Jack Johnson" },
+  { title: "Higher Ground", artist: "Red Hot Chili Peppers", itunesQuery: "Higher Ground Red Hot Chili Peppers" },
+  { title: "Higher Ground", artist: "Stevie Wonder", itunesQuery: "Higher Ground Stevie Wonder" },
+  { title: "Imagine", artist: "John Lennon", itunesQuery: "Imagine John Lennon" },
+  { title: "Buddy Holly", artist: "Weezer", itunesQuery: "Buddy Holly Weezer" },
+  { title: "My Alcoholic Friends", artist: "The Dresden Dolls", itunesQuery: "My Alcoholic Friends The Dresden Dolls" },
+  { title: "The Game of Love", artist: "Santana", itunesQuery: "The Game of Love Santana" },
+  { title: "Riot", artist: "Hugh Masekela", itunesQuery: "Riot Hugh Masekela" },
+  { title: "Lady Madonna", artist: "The Beatles", itunesQuery: "Lady Madonna The Beatles" },
+  { title: "How Far We\'ve Come", artist: "Matchbox Twenty", itunesQuery: "How Far Weve Come Matchbox Twenty" },
+  { title: "Someday", artist: "Sugar Ray", itunesQuery: "Someday Sugar Ray" },
+  { title: "My Best Friend\'s Girl", artist: "The Cars", itunesQuery: "My Best Friends Girl The Cars" },
+  { title: "Fernando", artist: "ABBA", itunesQuery: "Fernando ABBA" },
+  { title: "Me and Julio Down by the Schoolyard", artist: "Paul Simon", itunesQuery: "Me and Julio Down by the Schoolyard Paul Simon" },
+  { title: "Otherside", artist: "Red Hot Chili Peppers", itunesQuery: "Otherside Red Hot Chili Peppers" },
+  { title: "Who Can It Be Now?", artist: "Men At Work", itunesQuery: "Who Can It Be Now? Men At Work" },
+  { title: "Down Under", artist: "Men At Work", itunesQuery: "Down Under Men At Work" },
+  { title: "Say It Ain\'t So", artist: "Weezer", itunesQuery: "Say It Aint So Weezer" },
+  { title: "Brain Stew", artist: "Green Day", itunesQuery: "Brain Stew Green Day" },
+  { title: "Caress Me Down", artist: "Sublime", itunesQuery: "Caress Me Down Sublime" },
+  { title: "All The Small Things", artist: "blink-182", itunesQuery: "All The Small Things blink-182" },
+  { title: "Semi-Charmed Life", artist: "Third Eye Blind", itunesQuery: "Semi-Charmed Life Third Eye Blind" },
+  { title: "Wonderwall", artist: "Oasis", itunesQuery: "Wonderwall Oasis" },
+  { title: "Boys Don\'t Cry", artist: "The Cure", itunesQuery: "Boys Dont Cry The Cure" },
+  { title: "Dreams", artist: "Fleetwood Mac", itunesQuery: "Dreams Fleetwood Mac" },
+  { title: "Don\'t Look Back in Anger", artist: "Oasis", itunesQuery: "Dont Look Back in Anger Oasis" },
+  { title: "In My Life", artist: "The Beatles", itunesQuery: "In My Life The Beatles" },
+  { title: "Everlong", artist: "Foo Fighters", itunesQuery: "Everlong Foo Fighters" },
+  { title: "Should I Stay or Should I Go", artist: "The Clash", itunesQuery: "Should I Stay or Should I Go The Clash" },
+  { title: "Married With Children", artist: "Oasis", itunesQuery: "Married With Children Oasis" },
+  { title: "Mayonaise", artist: "The Smashing Pumpkins", itunesQuery: "Mayonaise The Smashing Pumpkins" },
+  { title: "Smoke Two Joints", artist: "Sublime", itunesQuery: "Smoke Two Joints Sublime" },
+  { title: "Bitter Sweet Symphony", artist: "The Verve", itunesQuery: "Bitter Sweet Symphony The Verve" },
+  { title: "Sk8er Boi", artist: "Avril Lavigne", itunesQuery: "Sk8er Boi Avril Lavigne" },
+  { title: "1985", artist: "Bowling For Soup", itunesQuery: "1985 Bowling For Soup" },
+  { title: "Stacy\'s Mom", artist: "Fountains Of Wayne", itunesQuery: "Stacys Mom Fountains Of Wayne" },
+  { title: "Scotty Doesn\'t Know", artist: "Lustra", itunesQuery: "Scotty Doesnt Know Lustra" },
+  { title: "Teenage Dirtbag", artist: "Wheatus", itunesQuery: "Teenage Dirtbag Wheatus" },
+  { title: "Complicated", artist: "Avril Lavigne", itunesQuery: "Complicated Avril Lavigne" },
+  { title: "My Own Worst Enemy", artist: "Lit", itunesQuery: "My Own Worst Enemy Lit" },
+  { title: "Alive And Kicking", artist: "Simple Minds", itunesQuery: "Alive And Kicking Simple Minds" },
+  { title: "Bullet With Butterfly Wings", artist: "The Smashing Pumpkins", itunesQuery: "Bullet With Butterfly Wings The Smashing Pumpkins" },
+  { title: "Date Rape", artist: "Sublime", itunesQuery: "Date Rape Sublime" },
+  { title: "Self Esteem", artist: "The Offspring", itunesQuery: "Self Esteem The Offspring" },
+  { title: "Don\'t Push", artist: "Sublime", itunesQuery: "Dont Push Sublime" },
+  { title: "Zombie", artist: "The Cranberries", itunesQuery: "Zombie The Cranberries" },
+  { title: "Why\'d You Only Call Me When You\'re High?", artist: "Arctic Monkeys", itunesQuery: "Whyd You Only Call Me When Youre High? Arctic Monkeys" },
+  { title: "Knockin\' On Heaven\'s Door", artist: "Bob Dylan", itunesQuery: "Knockin On Heavens Door Bob Dylan" },
+  { title: "California Gurls", artist: "Katy Perry", itunesQuery: "California Gurls Katy Perry" },
+  { title: "Creep - Acoustic", artist: "Radiohead", itunesQuery: "Creep - Acoustic Radiohead" },
+  { title: "Jack & Diane", artist: "John Mellencamp", itunesQuery: "Jack & Diane John Mellencamp" },
+  { title: "Sunday Morning", artist: "No Doubt", itunesQuery: "Sunday Morning No Doubt" },
+  { title: "Pour Some Sugar On Me", artist: "Def Leppard", itunesQuery: "Pour Some Sugar On Me Def Leppard" },
+  { title: "What\'s My Age Again?", artist: "blink-182", itunesQuery: "Whats My Age Again? blink-182" },
+  { title: "Come Out and Play", artist: "The Offspring", itunesQuery: "Come Out and Play The Offspring" },
+  { title: "Someday", artist: "The Strokes", itunesQuery: "Someday The Strokes" },
+  { title: "Dani California", artist: "Red Hot Chili Peppers", itunesQuery: "Dani California Red Hot Chili Peppers" },
+  { title: "The Rock Show", artist: "blink-182", itunesQuery: "The Rock Show blink-182" },
+  { title: "Father Of Mine", artist: "Everclear", itunesQuery: "Father Of Mine Everclear" },
+  { title: "The Middle", artist: "Jimmy Eat World", itunesQuery: "The Middle Jimmy Eat World" },
+  { title: "Blister In The Sun", artist: "Violent Femmes", itunesQuery: "Blister In The Sun Violent Femmes" },
+  { title: "Interstate Love Song", artist: "Stone Temple Pilots", itunesQuery: "Interstate Love Song Stone Temple Pilots" },
+  { title: "Save Me, San Francisco", artist: "Train", itunesQuery: "Save Me, San Francisco Train" },
+  { title: "Lovesong", artist: "The Cure", itunesQuery: "Lovesong The Cure" },
+  { title: "The Winner Takes It All", artist: "ABBA", itunesQuery: "The Winner Takes It All ABBA" },
+  { title: "Kryptonite", artist: "3 Doors Down", itunesQuery: "Kryptonite 3 Doors Down" },
+  { title: "I Just Might", artist: "Bruno Mars", itunesQuery: "I Just Might Bruno Mars" },
+  { title: "That\'s What I Like", artist: "Bruno Mars", itunesQuery: "Thats What I Like Bruno Mars" },
+  { title: "Locked out of Heaven", artist: "Bruno Mars", itunesQuery: "Locked out of Heaven Bruno Mars" },
+  { title: "Just the Way You Are", artist: "Bruno Mars", itunesQuery: "Just the Way You Are Bruno Mars" },
+  { title: "When I Was Your Man", artist: "Bruno Mars", itunesQuery: "When I Was Your Man Bruno Mars" },
+  { title: "It Will Rain", artist: "Bruno Mars", itunesQuery: "It Will Rain Bruno Mars" },
+  { title: "Talking to the Moon", artist: "Bruno Mars", itunesQuery: "Talking to the Moon Bruno Mars" },
+  { title: "Grenade", artist: "Bruno Mars", itunesQuery: "Grenade Bruno Mars" },
+  { title: "Leave The Door Open", artist: "Bruno Mars", itunesQuery: "Leave The Door Open Bruno Mars" },
+  { title: "Nothin\' on You", artist: "B.o.B", itunesQuery: "Nothin on You B.o.B" },
+  { title: "Uptown Funk", artist: "Mark Ronson", itunesQuery: "Uptown Funk Mark Ronson" },
+  { title: "24K Magic", artist: "Bruno Mars", itunesQuery: "24K Magic Bruno Mars" },
+  { title: "Treasure", artist: "Bruno Mars", itunesQuery: "Treasure Bruno Mars" },
+  { title: "Marry You", artist: "Bruno Mars", itunesQuery: "Marry You Bruno Mars" },
+  { title: "Finesse", artist: "Bruno Mars", itunesQuery: "Finesse Bruno Mars" },
+  { title: "If I Knew", artist: "Bruno Mars", itunesQuery: "If I Knew Bruno Mars" },
+  { title: "Billionaire", artist: "Travie McCoy", itunesQuery: "Billionaire Travie McCoy" },
+  { title: "The Lazy Song", artist: "Bruno Mars", itunesQuery: "The Lazy Song Bruno Mars" },
+  { title: "Count on Me", artist: "Bruno Mars", itunesQuery: "Count on Me Bruno Mars" },
+  { title: "Mirror", artist: "Lil Wayne", itunesQuery: "Mirror Lil Wayne" },
+  { title: "Young Girls", artist: "Bruno Mars", itunesQuery: "Young Girls Bruno Mars" },
+  { title: "Gorilla", artist: "Bruno Mars", itunesQuery: "Gorilla Bruno Mars" },
+  { title: "Die With A Smile", artist: "Lady Gaga", itunesQuery: "Die With A Smile Lady Gaga" },
+  { title: "Rock with You", artist: "Michael Jackson", itunesQuery: "Rock with You Michael Jackson" },
+  { title: "Longview", artist: "Green Day", itunesQuery: "Longview Green Day" },
+  { title: "Runaway Baby", artist: "Bruno Mars", itunesQuery: "Runaway Baby Bruno Mars" },
+  { title: "Somebody Told Me", artist: "The Killers", itunesQuery: "Somebody Told Me The Killers" },
+  { title: "One Week", artist: "Barenaked Ladies", itunesQuery: "One Week Barenaked Ladies" },
+  { title: "Awful", artist: "Hole", itunesQuery: "Awful Hole" },
+  { title: "Ramble On", artist: "Led Zeppelin", itunesQuery: "Ramble On Led Zeppelin" },
+  { title: "It\'s My Party", artist: "Lesley Gore", itunesQuery: "Its My Party Lesley Gore" },
+  { title: "House Of The Rising Sun", artist: "The Animals", itunesQuery: "House Of The Rising Sun The Animals" },
+  { title: "Put Your Head On My Shoulder", artist: "Paul Anka", itunesQuery: "Put Your Head On My Shoulder Paul Anka" },
+  { title: "Bennie And The Jets", artist: "Elton John", itunesQuery: "Bennie And The Jets Elton John" },
+  { title: "For Once In My Life", artist: "Stevie Wonder", itunesQuery: "For Once In My Life Stevie Wonder" },
+  { title: "Kiss", artist: "Prince", itunesQuery: "Kiss Prince" },
+  { title: "Isn\'t She Lovely", artist: "Stevie Wonder", itunesQuery: "Isnt She Lovely Stevie Wonder" },
+  { title: "Virtual Insanity", artist: "Jamiroquai", itunesQuery: "Virtual Insanity Jamiroquai" },
+  { title: "Stand by Me", artist: "Otis Redding", itunesQuery: "Stand by Me Otis Redding" },
+  { title: "The Rubberband Man", artist: "The Spinners", itunesQuery: "The Rubberband Man The Spinners" },
+  { title: "Part-Time Lover", artist: "Stevie Wonder", itunesQuery: "Part-Time Lover Stevie Wonder" },
+  { title: "Sir Duke", artist: "Stevie Wonder", itunesQuery: "Sir Duke Stevie Wonder" },
+  { title: "Superstition", artist: "Stevie Wonder", itunesQuery: "Superstition Stevie Wonder" },
+  { title: "I Wish", artist: "Stevie Wonder", itunesQuery: "I Wish Stevie Wonder" },
+  { title: "That\'s What Friends Are For", artist: "Dionne Warwick", itunesQuery: "Thats What Friends Are For Dionne Warwick" },
+  { title: "Life is a Highway", artist: "Rascal Flatts", itunesQuery: "Life is a Highway Rascal Flatts" },
+  { title: "Hero", artist: "Skillet", itunesQuery: "Hero Skillet" },
+  { title: "Magic Carpet Ride", artist: "Steppenwolf", itunesQuery: "Magic Carpet Ride Steppenwolf" },
+  { title: "Into the Groove", artist: "Madonna", itunesQuery: "Into the Groove Madonna" },
+  { title: "P2 Vatican Blues (Last Saturday Night)", artist: "George Harrison", itunesQuery: "P2 Vatican Blues (Last Saturday Night) George Harrison" },
+  { title: "Ain\'t It Fun", artist: "Paramore", itunesQuery: "Aint It Fun Paramore" },
+  { title: "A Well Respected Man", artist: "The Kinks", itunesQuery: "A Well Respected Man The Kinks" },
+  { title: "Walking on Broken Glass", artist: "Annie Lennox", itunesQuery: "Walking on Broken Glass Annie Lennox" },
+  { title: "Just like Heaven", artist: "The Cure", itunesQuery: "Just like Heaven The Cure" },
+  { title: "Surfin\' Bird", artist: "The Trashmen", itunesQuery: "Surfin Bird The Trashmen" },
+  { title: "Vacation", artist: "The Go-Go\'s", itunesQuery: "Vacation The Go-Gos" },
+  { title: "Teen Angst (What The World Needs Now)", artist: "Cracker", itunesQuery: "Teen Angst (What The World Needs Now) Cracker" },
+  { title: "Hook", artist: "Blues Traveler", itunesQuery: "Hook Blues Traveler" },
+  { title: "Southern Nights", artist: "Glen Campbell", itunesQuery: "Southern Nights Glen Campbell" },
+];
+// All song titles for autocomplete
+const ALL_TITLES = SONGS.map(s => s.title);
+
+// Clip durations per guess (seconds)
+const CLIP_DURATIONS = [1, 2, 4, 7, 11];
+const MAX_GUESSES = 5;
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let score = 0;
+let roundCount = 0;
+let guessCount = 0;
+let guesses = [];
+let gameOver = false;
+let isPlaying = false;
+let waveformInterval = null;
+let songQueue = [];  // endless shuffled queue
+
+function currentSong() {
+  return songQueue[0];
+}
+
+function advanceQueue() {
+  songQueue.shift();
+  if (songQueue.length === 0) {
+    // Reshuffle entire catalog when exhausted
+    songQueue = [...SONGS].sort(() => Math.random() - 0.5);
+  }
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+function init() {
+  songQueue = [...SONGS].sort(() => Math.random() - 0.5);
+  roundCount = 0;
+  score = 0;
+  updateScoreDisplay();
+  startRound();
+}
+function startRound() {
+  guessCount = 0;
+  guesses = [];
+  gameOver = false;
+
+  updateScoreDisplay();
+  renderLives();
+  renderGuessSlots();
+  updateRoundLabel();
+  updatePlayBtn();
+  resetWaveform();
+
+  document.getElementById('song-input').value = '';
+  document.getElementById('song-input').disabled = false;
+  document.getElementById('guess-btn').disabled = false;
+  document.getElementById('skip-btn').disabled = false;
+  document.getElementById('result-overlay').classList.remove('show');
+  document.getElementById('player-card').style.display = '';
+  document.getElementById('suggestions').style.display = 'none';
+
+  const artEl = document.getElementById('album-art');
+  if (artEl) { artEl.style.display = 'none'; artEl.classList.remove('loaded'); }
+
+  loadAudio(currentSong());
+}
+
+// ─── AUDIO ────────────────────────────────────────────────────────────────────
+// iTunes Search API doesn't allow direct browser fetch (CORS) or JSONP.
+// We route the search through allorigins.win, a free CORS proxy.
+// The preview MP3 itself is played via an <audio> element (media bypasses CORS).
+
+let audioEl = null; // single reusable <audio> element
+let clipTimer = null;
+
+async function itunesSearch(query) {
+  const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=8&country=us`;
+  const proxies = [
+    () => fetch(`https://corsproxy.io/?${encodeURIComponent(itunesUrl)}`),
+    () => fetch(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(itunesUrl)}`),
+    () => fetch(`https://thingproxy.freeboard.io/fetch/${itunesUrl}`),
+  ];
+  for (const proxyFn of proxies) {
+    try {
+      const resp = await proxyFn();
+      if (!resp.ok) continue;
+      const data = await resp.json();
+      if (data && data.results !== undefined) return data;
+      if (data && data.contents) return JSON.parse(data.contents);
+    } catch(e) {
+      // try next proxy
+    }
+  }
+  throw new Error('All proxies failed');
+}
+
+async function loadAudio(song) {
+  setPlayBtnLoading(true);
+
+  // Stop & detach any previous audio immediately
+  if (audioEl) {
+    audioEl.pause();
+    audioEl.oncanplaythrough = null;
+    audioEl.onerror = null;
+    audioEl.src = '';
+  }
+
+  // Tag this load so stale responses from previous rounds are ignored
+  const loadId = Date.now();
+  song._loadId = loadId;
+
+  try {
+    const data = await itunesSearch(song.itunesQuery);
+
+    // If a new round started while we were fetching, bail out
+    if (currentSong()._loadId !== loadId) return;
+
+    const results = data.results || [];
+    // Match by the song's known artist first, then any result with a preview
+    const artistLower = (song.artist || '').toLowerCase().split(/[;&]/)[0].trim();
+    let track = results.find(r =>
+      r.previewUrl && r.artistName && r.artistName.toLowerCase().includes(artistLower)
+    );
+    if (!track) track = results.find(r => r.previewUrl);
+    if (!track) throw new Error('No preview found for: ' + song.title);
+
+    song.previewUrl = track.previewUrl;
+    song.artworkUrl = (track.artworkUrl100 || '').replace('100x100bb', '300x300bb');
+
+    // Album art fade-in
+    const artEl = document.getElementById('album-art');
+    if (song.artworkUrl && artEl) {
+      artEl.onload = () => artEl.classList.add('loaded');
+      artEl.src = song.artworkUrl;
+      artEl.style.display = 'block';
+    }
+
+    // Create a fresh Audio element each round — avoids stale state issues
+    audioEl = new Audio();
+    audioEl.preload = 'auto';
+
+    // Wait for enough audio to be buffered before enabling play
+    await new Promise((resolve, reject) => {
+      audioEl.oncanplaythrough = resolve;
+      audioEl.onerror = () => reject(new Error('Audio element error'));
+      audioEl.src = song.previewUrl;
+      audioEl.load();
+      // Fallback: enable after 4s even if canplaythrough hasn't fired
+      setTimeout(resolve, 4000);
+    });
+
+    // Only update UI if we're still on the same round
+    if (currentSong()._loadId === loadId) {
+      setPlayBtnLoading(false);
+    }
+
+  } catch(e) {
+    console.warn('Audio load error:', e);
+    if (currentSong()._loadId === loadId) {
+      document.getElementById('play-btn-text').textContent = 'Preview unavailable';
+      document.getElementById('play-btn').disabled = true;
+    }
+  }
+}
+
+function setPlayBtnLoading(loading) {
+  const btn = document.getElementById('play-btn');
+  const txt = document.getElementById('play-btn-text');
+  if (loading) {
+    txt.textContent = 'Loading preview…';
+    btn.disabled = true;
+  } else if (!isPlaying) {
+    txt.textContent = 'Play Clip';
+    btn.disabled = false;
+  }
+}
+
+function playClip() {
+  if (isPlaying || !audioEl || !audioEl.src) return;
+
+  const duration = CLIP_DURATIONS[guessCount] || CLIP_DURATIONS[CLIP_DURATIONS.length - 1];
+
+  audioEl.currentTime = 0;
+  audioEl.play().catch(e => console.warn('Playback error:', e));
+
+  isPlaying = true;
+  animateWaveform(duration);
+  updatePlayBtn();
+
+  // Stop after clip duration
+  clearTimeout(clipTimer);
+  clipTimer = setTimeout(() => {
+    audioEl.pause();
+    isPlaying = false;
+    stopWaveformAnimation();
+    updatePlayBtn();
+  }, duration * 1000);
+}
+
+// ─── WAVEFORM ─────────────────────────────────────────────────────────────────
+const NUM_BARS = 48;
+
+function resetWaveform() {
+  const wf = document.getElementById('waveform');
+  wf.innerHTML = '';
+  for (let i = 0; i < NUM_BARS; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'bar unplayed';
+    bar.style.height = (Math.random() * 36 + 10) + 'px';
+    wf.appendChild(bar);
+  }
+}
+
+function animateWaveform(duration) {
+  const bars = document.querySelectorAll('.bar');
+  const totalMs = duration * 1000;
+  const startTime = Date.now();
+
+  clearInterval(waveformInterval);
+  waveformInterval = setInterval(() => {
+    const elapsed = Date.now() - startTime;
+    const progress = Math.min(elapsed / totalMs, 1);
+    const playedBars = Math.floor(progress * NUM_BARS);
+
+    bars.forEach((bar, i) => {
+      if (i < playedBars) {
+        bar.className = 'bar played';
+      } else if (i === playedBars) {
+        bar.className = 'bar playing';
+      } else {
+        bar.className = 'bar unplayed';
+      }
+      // slight random height flicker on playing bar
+      if (i === playedBars) {
+        bar.style.height = (Math.random() * 40 + 15) + 'px';
+      }
+    });
+
+    const timeEl = document.getElementById('time-display');
+    timeEl.textContent = (elapsed / 1000).toFixed(1) + 's';
+
+    if (progress >= 1) {
+      clearInterval(waveformInterval);
+      bars.forEach(b => { b.classList.remove('playing'); });
+    }
+  }, 50);
+}
+
+function stopWaveformAnimation() {
+  clearInterval(waveformInterval);
+  document.querySelectorAll('.bar.playing').forEach(b => b.classList.remove('playing'));
+}
+
+// ─── UI UPDATES ───────────────────────────────────────────────────────────────
+function renderLives() {
+  const el = document.getElementById('lives');
+  el.innerHTML = '';
+  for (let i = 0; i < MAX_GUESSES; i++) {
+    const d = document.createElement('div');
+    d.className = 'life' + (i >= (MAX_GUESSES - guessCount) ? ' used' : '');
+    el.appendChild(d);
+  }
+}
+
+function renderGuessSlots() {
+  const el = document.getElementById('guess-slots');
+  el.innerHTML = '';
+  for (let i = 0; i < MAX_GUESSES; i++) {
+    const slot = document.createElement('div');
+    const guess = guesses[i];
+    if (!guess) {
+      slot.className = 'guess-slot empty' + (i === guessCount && !gameOver ? ' active' : '');
+      slot.textContent = i === guessCount && !gameOver ? 'Your guess…' : '';
+    } else if (guess.skipped) {
+      slot.className = 'guess-slot skipped';
+      slot.innerHTML = '<span class="icon">⤭</span> Skipped (+' + CLIP_DURATIONS[Math.min(i+1, CLIP_DURATIONS.length-1)] + 's unlocked)';
+    } else if (guess.correct) {
+      slot.className = 'guess-slot correct';
+      slot.innerHTML = '<span class="icon">✓</span>' + guess.text;
+    } else {
+      slot.className = 'guess-slot wrong';
+      slot.innerHTML = '<span class="icon">✗</span>' + guess.text;
+    }
+    el.appendChild(slot);
+  }
+}
+
+function updateRoundLabel() {
+  const duration = CLIP_DURATIONS[guessCount] || CLIP_DURATIONS[CLIP_DURATIONS.length - 1];
+  document.getElementById('round-label').textContent =
+    `GUESS ${guessCount + 1} OF ${MAX_GUESSES} — ${duration}S CLIP`;
+  document.getElementById('reveal-label').textContent = `▶ ${duration} second${duration !== 1 ? 's' : ''}`;
+}
+
+function updatePlayBtn() {
+  const btn = document.getElementById('play-btn');
+  const txt = document.getElementById('play-btn-text');
+  if (isPlaying) {
+    txt.textContent = 'Playing…';
+    btn.disabled = true;
+  } else {
+    txt.textContent = 'Play Clip';
+    btn.disabled = false;
+  }
+}
+
+function updateScoreDisplay() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('round-num').textContent = roundCount + 1;
+}
+
+// ─── GUESSING ─────────────────────────────────────────────────────────────────
+function submitGuess(text) {
+  if (gameOver) return;
+  const input = text || document.getElementById('song-input').value.trim();
+  if (!input) return;
+
+  const correct = input.toLowerCase() === currentSong().title.toLowerCase();
+  guesses.push({ text: input, correct, skipped: false });
+  guessCount++;
+
+  document.getElementById('song-input').value = '';
+  document.getElementById('suggestions').style.display = 'none';
+
+  renderLives();
+  renderGuessSlots();
+
+  if (correct) {
+    endRound(true);
+  } else if (guessCount >= MAX_GUESSES) {
+    endRound(false);
+  } else {
+    updateRoundLabel();
+  }
+}
+
+function skipGuess() {
+  if (gameOver) return;
+  guesses.push({ text: '', skipped: true, correct: false });
+  guessCount++;
+  document.getElementById('song-input').value = '';
+  document.getElementById('suggestions').style.display = 'none';
+  renderLives();
+  renderGuessSlots();
+  if (guessCount >= MAX_GUESSES) {
+    endRound(false);
+  } else {
+    updateRoundLabel();
+  }
+}
+
+function endRound(won) {
+  gameOver = true;
+  if (audioEl) { audioEl.pause(); }
+  clearTimeout(clipTimer);
+  stopWaveformAnimation();
+  isPlaying = false;
+
+  document.getElementById('song-input').disabled = true;
+  document.getElementById('guess-btn').disabled = true;
+  document.getElementById('skip-btn').disabled = true;
+
+  const song = currentSong();
+  const overlay = document.getElementById('result-overlay');
+
+  if (won) {
+    const pointsEarned = MAX_GUESSES - guessCount + 1;
+    score += pointsEarned;
+    document.getElementById('result-emoji').textContent = guessCount === 1 ? '🎸' : guessCount <= 2 ? '🎶' : '🎵';
+    document.getElementById('result-title').textContent = guessCount === 1 ? 'First Try! Brilliant!' : `Got it in ${guessCount} guess${guessCount !== 1 ? 'es' : ''}!`;
+  } else {
+    document.getElementById('result-emoji').textContent = '😢';
+    document.getElementById('result-title').textContent = 'Better luck next time!';
+  }
+
+  document.getElementById('result-song').textContent = `"${song.title}"`;
+  document.getElementById('result-album').textContent = song.artist || song.album;
+  updateScoreDisplay();
+
+  overlay.classList.add('show');
+  document.getElementById('next-btn').textContent = 'Next Song →';
+}
+
+function nextRound() {
+  advanceQueue();
+  roundCount++;
+  startRound();
+}
+
+
+// ─── AUTOCOMPLETE ─────────────────────────────────────────────────────────────
+let highlightIndex = -1;
+
+document.getElementById('song-input').addEventListener('input', function() {
+  const val = this.value.trim().toLowerCase();
+  const sug = document.getElementById('suggestions');
+  if (!val) { sug.style.display = 'none'; return; }
+
+  const matches = ALL_TITLES.filter(t => t.toLowerCase().includes(val));
+  if (!matches.length) { sug.style.display = 'none'; return; }
+
+  sug.innerHTML = '';
+  highlightIndex = -1;
+  matches.slice(0, 8).forEach((m, i) => {
+    const item = document.createElement('div');
+    item.className = 'suggestion-item';
+    item.textContent = m;
+    item.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      document.getElementById('song-input').value = m;
+      sug.style.display = 'none';
+    });
+    sug.appendChild(item);
+  });
+  sug.style.display = 'block';
+});
+
+document.getElementById('song-input').addEventListener('keydown', function(e) {
+  const sug = document.getElementById('suggestions');
+  const items = sug.querySelectorAll('.suggestion-item');
+
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    highlightIndex = Math.min(highlightIndex + 1, items.length - 1);
+    items.forEach((it, i) => it.classList.toggle('highlighted', i === highlightIndex));
+    if (items[highlightIndex]) this.value = items[highlightIndex].textContent;
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    highlightIndex = Math.max(highlightIndex - 1, -1);
+    items.forEach((it, i) => it.classList.toggle('highlighted', i === highlightIndex));
+    if (highlightIndex >= 0 && items[highlightIndex]) this.value = items[highlightIndex].textContent;
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    sug.style.display = 'none';
+    submitGuess();
+  } else if (e.key === 'Escape') {
+    sug.style.display = 'none';
+  }
+});
+
+document.getElementById('song-input').addEventListener('blur', () => {
+  setTimeout(() => { document.getElementById('suggestions').style.display = 'none'; }, 150);
+});
+
+// ─── EVENTS ───────────────────────────────────────────────────────────────────
+document.getElementById('play-btn').addEventListener('click', playClip);
+document.getElementById('guess-btn').addEventListener('click', () => submitGuess());
+document.getElementById('skip-btn').addEventListener('click', skipGuess);
+document.getElementById('next-btn').addEventListener('click', nextRound);
+
+// ─── START ────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
